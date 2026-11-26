@@ -34,8 +34,21 @@ export function buildCrawler(options: InternalOptions, patterns: readonly string
     const baseIgnore = ignore;
     const unignore = picomatch(processed.unignore, matchOptions);
     const partialUnignore = getPartialMatcher(processed.unignore, matchOptions);
-    ignore = p => baseIgnore(p) && !unignore(p);
-    ignoreDirectory = p => baseIgnore(p) && !partialUnignore(p);
+    // ignored directories that are still crawled, as a negated pattern may match inside them
+    const reopened = new Set<string>();
+    const isIgnored = (p: string) =>
+      baseIgnore(p) || (reopened.size > 0 && reopened.has(p.slice(0, Math.max(p.lastIndexOf('/'), 0))));
+    ignore = p => isIgnored(p) && !unignore(p);
+    ignoreDirectory = p => {
+      if (!ignore(p)) {
+        return false;
+      }
+      if (partialUnignore(p)) {
+        reopened.add(p);
+        return false;
+      }
+      return true;
+    };
   }
 
   const format = buildFormat(cwd, root, absolute);

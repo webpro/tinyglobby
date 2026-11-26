@@ -473,6 +473,16 @@ test('negative patterns in ignore with onlyDirectories', async () => {
   assert.deepEqual(files.sort(), ['b/']);
 });
 
+test('negative patterns in ignore keep other files in ignored directories ignored', async () => {
+  const files = await glob('**/*', { ignore: ['a', '!a/b.txt'], expandDirectories: false, cwd });
+  assert.deepEqual(files.sort(), ['a/b.txt', 'b/a.txt', 'b/b.txt']); // without `reopened` guard, 'a/a.txt' is returned
+});
+
+test('negative patterns in ignore keep other ignored directories ignored', async () => {
+  const files = await glob('**/*', { ignore: ['*', '!**/b'], cwd });
+  assert.deepEqual(files.sort(), ['b/a.txt', 'b/b.txt']); // without `reopened` guard, 'a/*.txt' are returned
+});
+
 test('sync version', () => {
   const files = globSync('a/*.txt', { cwd });
   assert.deepEqual(files.sort(), ['a/a.txt', 'a/b.txt']);
