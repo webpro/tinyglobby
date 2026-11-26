@@ -483,6 +483,28 @@ test('negative patterns in ignore keep other ignored directories ignored', async
   assert.deepEqual(files.sort(), ['b/a.txt', 'b/b.txt']); // without `reopened` guard, 'a/*.txt' are returned
 });
 
+test('negative patterns in ignore starting with a globstar reopen the ignored directories they name', async t => {
+  const myCoolReaddir = t.mock.fn(readdir);
+  const files = await glob('**/*', { ignore: ['a', 'b', '!**/a/b.txt'], fs: { readdir: myCoolReaddir }, cwd });
+  assert.deepEqual(files.sort(), ['a/b.txt']);
+
+  const crawled = myCoolReaddir.mock.calls.map(call => path.relative(cwd, String(call.arguments[0])));
+  assert.deepEqual(crawled.sort(), ['', 'a']); // without getParentPatterns, 'b' would be crawled
+});
+
+test('negative patterns in ignore only reopen the ignored directories they name', async t => {
+  const myCoolReaddir = t.mock.fn(readdir);
+  const files = await glob('**/*', { ignore: ['a', '!**/b.txt'], fs: { readdir: myCoolReaddir }, cwd });
+  assert.deepEqual(files.sort(), ['b/a.txt', 'b/b.txt']); // without getParentPatterns, 'a/b.txt' is returned
+
+  const crawled = myCoolReaddir.mock.calls.map(call => path.relative(cwd, String(call.arguments[0])));
+  assert.deepEqual(crawled.sort(), ['', 'b']); // without getParentPatterns, 'a' would be crawled
+
+  // without directory expansion, 'a' matches only the directory itself
+  const files2 = await glob('**/*', { ignore: ['a', '!**/b.txt'], expandDirectories: false, cwd });
+  assert.deepEqual(files2.sort(), ['b/a.txt', 'b/b.txt']); // without getParentPatterns, 'a/b.txt' is returned
+});
+
 test('sync version', () => {
   const files = globSync('a/*.txt', { cwd });
   assert.deepEqual(files.sort(), ['a/a.txt', 'a/b.txt']);

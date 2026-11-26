@@ -146,6 +146,21 @@ export function splitPattern(path: string): string[] {
   const result = picomatch.scan(path, splitPatternOptions);
   return result.parts?.length ? result.parts : [path];
 }
+
+// `**/a/b/c.txt` -> [`**/a`, `**/a/b`]
+// leading globstars alone are not a parent, they would match every directory
+export function getParentPatterns(pattern: string): string[] {
+  const parts = splitPattern(pattern);
+  const parents: string[] = [];
+  let i = 0;
+  while (parts[i] === '**') {
+    i++;
+  }
+  while (++i < parts.length) {
+    parents.push(parts.slice(0, i).join('/'));
+  }
+  return parents;
+}
 // #endregion
 
 // #region convertPathToPattern

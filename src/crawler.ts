@@ -2,7 +2,7 @@ import { type ExcludePredicate, type FSLike, fdir } from 'fdir';
 import picomatch, { type PicomatchOptions } from 'picomatch';
 import processPatterns from './patterns.ts';
 import type { Crawler, InternalOptions, InternalProps, RelativeMapper } from './types.ts';
-import { BACKSLASHES, buildFormat, buildRelative, getPartialMatcher, log } from './utils.ts';
+import { BACKSLASHES, buildFormat, buildRelative, getParentPatterns, getPartialMatcher, log } from './utils.ts';
 
 export function buildCrawler(options: InternalOptions, patterns: readonly string[]): [Crawler, false | RelativeMapper] {
   const cwd = options.cwd as string;
@@ -33,8 +33,8 @@ export function buildCrawler(options: InternalOptions, patterns: readonly string
   if (processed.unignore.length > 0) {
     const baseIgnore = ignore;
     const unignore = picomatch(processed.unignore, matchOptions);
-    const partialUnignore = getPartialMatcher(processed.unignore, matchOptions);
-    // ignored directories that are still crawled, as a negated pattern may match inside them
+    const unignoreParent = picomatch(processed.unignore.flatMap(getParentPatterns), matchOptions);
+    // ignored directories that are still crawled, as a negated pattern names a path inside them
     const reopened = new Set<string>();
     const isIgnored = (p: string) =>
       baseIgnore(p) || (reopened.size > 0 && reopened.has(p.slice(0, Math.max(p.lastIndexOf('/'), 0))));
@@ -43,7 +43,7 @@ export function buildCrawler(options: InternalOptions, patterns: readonly string
       if (!ignore(p)) {
         return false;
       }
-      if (partialUnignore(p)) {
+      if (unignoreParent(p)) {
         reopened.add(p);
         return false;
       }
